@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Photo strip booth</title>
+<meta name="claude:search" content="An online photo booth that takes four photos on a countdown and lays them out as a classic 2 by 7 inch photo strip, solo, as a side by side duo, or next to an uploaded meme or old strip to copy. People pick a drawn backdrop that replaces the room behind them, like a green screen, plus a film look and strip design, add one line of text and flowers, retake single shots, put the strip in a letter with an envelope that opens, and download the strip or a two-strip 5 by 7 print sheet. Pastel pink with rose curtains. Also called a photobooth, selfie strip or photo strip maker.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grand+Hotel&family=Caveat:wght@500&family=Nunito:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="letter.css">
+<style>
+:root{color-scheme:light;--wall:#ffe4ec;--ink:#5b2a45;--card:#fff;--cherry:#8a2f55;--line:#d98aa6}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--wall);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+main{max-width:1080px;margin:auto;padding:24px 20px 48px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,230px);gap:24px 36px;align-items:start}
+.btn{min-height:48px;padding:10px 20px;border-radius:99px;border:2px solid var(--line);background:var(--card);font-weight:700}
+.btn.go{background:var(--cherry);border-color:var(--cherry);color:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:620px){main{grid-template-columns:minmax(0,1fr);padding:16px 16px 40px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+h1{font:400 clamp(42px,7vw,62px)/1.05 "Grand Hotel",cursive;margin:0 0 16px;text-wrap:balance}
+.booth{background:#f4a6bd;border-radius:26px;padding:18px;box-shadow:inset 0 -10px 0 #e08ba5,inset 0 3px 0 #fcd0db}
+.view{position:relative;aspect-ratio:11/9;border-radius:12px;overflow:hidden;background:#6b3a54}
+.view video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.view video.flip{transform:scaleX(-1)}
+#live{position:absolute;inset:0;width:100%;height:100%}
+.cur{position:absolute;top:0;bottom:0;width:51%;background:repeating-linear-gradient(90deg,#dd7f9b 0,#f9bccb 22px,#ee9db4 38px,#dd7f9b 52px);transition:transform .7s ease}
+.cur.l{left:0;transform-origin:left}.cur.r{right:0;transform-origin:right}
+.open .cur{transform:scaleX(0)}
+.rail{position:absolute;inset:0 0 auto;height:12px;background:linear-gradient(#fff,#c9a2ae)}
+#hint{position:absolute;inset:auto 16px 20px;margin:auto;width:fit-content;max-width:90%;background:#fff;color:#5b2a45;border-radius:12px;padding:8px 16px;font-weight:600;text-align:center}
+#num{position:absolute;inset:0;display:grid;place-items:center;font:400 clamp(110px,24vw,210px)/1 "Grand Hotel",cursive;color:#fff;-webkit-text-stroke:3px #5b2a45;pointer-events:none}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#flash.on{animation:fl .5s}
+@keyframes fl{0%{opacity:1}100%{opacity:0}}
+#modeset{margin:0 0 16px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#modes span{min-height:48px;padding:8px 22px;font-weight:700;border-radius:99px}#modes :checked+span{background:var(--cherry);color:#fff;border-color:var(--cherry)}
+.views{display:flex;gap:12px}.views .view{flex:1}.views.right .ref{order:2}
+.ref canvas{position:absolute;inset:0;width:100%;height:100%}
+#refsay{position:absolute;left:10px;top:10px;margin:0;background:#fff;border-radius:99px;padding:3px 12px;font-size:14px;font-weight:700}
+@media(max-width:620px){.views{flex-direction:column}.views .view{flex:none}.views.right .ref{order:0}}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+.booth .btn{border-color:var(--cherry);background:#fff;color:var(--cherry)}
+.booth .btn.go{background:var(--cherry);color:#fff;font-size:18px;padding-inline:28px}
+</style>
+<section>
+<h1>Photo strip booth</h1>
+<fieldset id="modeset"><legend class="sr">Who is in the booth?</legend><div class="row" id="modes"></div></fieldset>
+<div class="booth">
+  <div class="views" id="views">
+  <div class="view ref" id="refbox" hidden><canvas id="ref" width="1056" height="864" role="img" aria-label="Pose to copy"></canvas><p id="refsay"></p></div>
+  <div class="view" id="view">
+    <video id="vid" class="flip" playsinline muted></video>
+    <canvas id="live" width="528" height="432" hidden></canvas>
+    <div class="cur l"></div><div class="cur r"></div><div class="rail"></div>
+    <p id="hint" role="status">Four photos, one strip. Ready?</p>
+    <div id="num" aria-live="assertive"></div>
+    <div id="flash"></div>
+  </div>
+  </div>
+  <div class="acts">
+    <button class="btn go" id="start">Start</button>
+    <button class="btn" id="cancel" hidden>Cancel</button>
+    <button class="btn" id="pick">Use my own photos</button>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+  </div>
+</div>
+<style>
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 24px;margin-top:24px}
+fieldset{border:0;margin:0;padding:0}
+.opts .w{grid-column:1/-1}
+legend,.lab{font-weight:700;padding:0;margin-bottom:8px;display:block}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row label{position:relative;cursor:pointer}
+.row input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.row span{display:grid;place-items:center;min-height:44px;min-width:44px;padding:8px 14px;border-radius:10px;border:2px solid transparent;background:var(--card);font-weight:600}
+.row :checked+span{border-color:var(--line);box-shadow:inset 0 0 0 2px var(--line)}
+.row :focus-visible+span{outline:3px solid var(--ink);outline-offset:3px}
+.sw span{padding:5px 12px 5px 5px;grid-template-columns:auto auto;gap:8px}
+.sw span:not(:has(img,canvas)){padding:8px 14px;display:grid}
+.sw canvas{width:34px;height:34px;border-radius:6px;border:1px solid #0004}
+.sw img{width:48px;height:39px;object-fit:cover;border-radius:6px;border:1px solid #0004}
+#sceneMsg{margin:8px 0 0;font-size:14px}#sceneMsg:empty{display:none}
+.pic{background:#fff;border-radius:16px;padding:0 18px 16px}.pic legend{float:left;width:100%;padding-top:14px}.pic legend+*{clear:both}
+.pic b{display:block;margin:14px 0 6px}.pic .row span{background:var(--wall)}.trims{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}
+.trims input{display:block;width:100%;min-height:36px;accent-color:var(--cherry)}#refMsg{margin:10px 0 0;font-size:14px}#refMsg:empty{display:none}
+#cap{width:100%;min-height:48px;border-radius:10px;border:2px solid var(--line);background:var(--card);padding:8px 14px}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--cherry)}
+@media(max-width:460px){.opts{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="opts">
+  <fieldset class="w pic" id="picset" hidden><legend>The picture to copy</legend>
+    <div class="row"><button class="btn go" id="refpick">Upload a meme or old strip</button><button class="btn" id="refcat">Use the cat</button></div>
+    <input type="file" id="refFile" accept="image/*" multiple hidden>
+    <div id="cutset" hidden><b>Cut it as</b><div class="row" id="cuts"></div>
+      <div class="trims"><label for="top">Trim the top<input type="range" id="top" min="0" max="30" value="0"></label><label for="bot">Trim the bottom<input type="range" id="bot" min="0" max="30" value="0"></label></div></div>
+    <b>Picture goes on the</b><div class="row" id="sides"></div><p id="refMsg" role="status"></p>
+  </fieldset>
+  <fieldset class="w"><legend>Behind you</legend><div class="row sw" id="scenes"></div>
+    <input type="file" id="sceneFile" accept="image/*" hidden><p id="sceneMsg" role="status"></p></fieldset>
+  <fieldset class="w"><legend>Strip design</legend><div class="row sw" id="designs"></div></fieldset>
+  <fieldset class="w"><legend>Flowers on the strip</legend><div class="row" id="flowers"></div></fieldset>
+  <fieldset><legend>Film</legend><div class="row" id="films"></div></fieldset>
+  <fieldset><legend>Countdown</legend><div class="row" id="timers"></div></fieldset>
+  <div><label class="lab" for="cap">One line at the bottom</label><input id="cap" maxlength="32" autocomplete="off"></div>
+  <div><label class="chk"><input type="checkbox" id="mirror" checked>Mirror my camera</label></div>
+</div>
+</section>
+
+<style>
+aside{position:sticky;top:16px}
+.strip{position:relative;max-width:230px;margin:auto;box-shadow:0 14px 26px -8px #5b2a4580;transform:rotate(1.2deg)}
+.strip canvas{display:block;width:100%;height:auto}
+.two .strip{max-width:360px}
+.two main{grid-template-columns:minmax(0,1fr) minmax(0,340px)}
+@media(max-width:900px){.two main{grid-template-columns:minmax(0,1fr)}.two aside{position:static}.two .out{max-width:360px;margin-inline:auto}}
+.strip button{position:absolute;height:20.57%;padding:0;border:0;background:none;display:grid;place-items:end center}
+.strip button span{margin-bottom:6px;background:#fff;color:#5b2a45;border-radius:99px;padding:2px 12px;font-size:13px;font-weight:700;opacity:0}
+.strip button:hover span,.strip button:focus-visible span{opacity:1}
+.out{display:grid;gap:10px;margin-top:22px}
+#msg{margin:0;font-size:14px;text-align:center}
+#saveimg img{width:100%;max-width:230px;display:block;margin:8px auto}
+@media(max-width:620px){aside{position:static}.out{max-width:340px;margin-inline:auto}}
+</style>
+<aside>
+  <div class="strip" id="strip"><canvas id="cv" width="600" height="2100" role="img" aria-label="Your photo strip"></canvas></div>
+  <div class="out">
+    <button class="btn go" id="toletter">Put it in a letter</button>
+    <button class="btn" id="dl" disabled>Download strip</button>
+    <button class="btn" id="dl2" disabled>Print sheet, 2 on a 5x7</button>
+    <button class="btn" id="clear" hidden>Start over</button>
+    <p id="msg" role="status">Sample poses. Yours will replace them.</p>
+    <div id="saveimg"></div>
+  </div>
+</aside>
+<style>
+/* Small screens: camera, then the strip, then the options */
+@media(max-width:620px){main>section{display:contents}main>*{order:0}h1,#modeset{margin:0}.opts{order:2;margin:0}main>aside{order:1}main{gap:18px}}
+@media(max-width:900px){.two main>section{display:contents}.two h1,.two #modeset{margin:0}.two .opts{order:2;margin:0}.two aside{order:1}.two main{gap:18px}}
+</style>
+</main>
+<dialog id="letter" aria-label="Your letter">
+  <div class="write" id="write">
+    <h2>Write your letter</h2>
+    <textarea id="words-in" maxlength="1200" aria-label="Your letter"></textarea>
+    <div class="peek"><img class="a" data-strip alt="Your photo strip"><img class="b" data-flower="bouquet" alt="Bouquet of peonies, daisies, tulips and baby's breath"></div>
+    <div class="acts"><button class="btn go" id="sealit">Seal it</button><button class="btn" data-close>Back to the booth</button></div>
+  </div>
+  <div id="opening" hidden>
+<div class="stage" id="stage">
+  <div class="intro">
+    <h2>Something came for you</h2>
+    <div class="env">
+      <div class="back"></div>
+      <div class="note"></div>
+      <div class="front"><svg viewBox="0 0 360 240" aria-hidden="true">
+        <path d="M0 14 L180 142 L360 14 V228 Q360 240 348 240 H12 Q0 240 0 228 Z" fill="#f9cfdb"/>
+        <path d="M4 236 L156 125 M356 236 L204 125" stroke="#e59fb5" stroke-width="2" fill="none"/>
+      </svg></div>
+      <div class="flap"><svg viewBox="0 0 360 149" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M10 0 H350 Q362 3 354 13 L192 143 Q180 152 168 143 L6 13 Q-2 3 10 0 Z" stroke="#e59fb5" stroke-width="2"/>
+      </svg>
+        <!-- the seal lives inside the flap, so it goes wherever the flap goes -->
+        <button class="seal" id="seal" aria-label="Lift the seal and open the letter"><svg viewBox="0 0 68 68" aria-hidden="true"><use href="#wax"/></svg></button>
+      </div>
+    </div>
+    <p class="tip">Tap the heart to open it</p>
+  </div>
+
+  <article class="scene" id="scene" tabindex="-1" aria-label="Your letter">
+    <div class="letter">
+      <p id="words"></p>
+      <img class="corner" data-flower="corner" alt="">
+    </div>
+    <div class="gifts">
+      <img class="lstrip" data-strip alt="Photo strip">
+      <img class="bouquet" data-flower="bouquet" alt="Bouquet of peonies, daisies, tulips and baby's breath">
+    </div>
+  </article>
+</div>
+    <div class="bar">
+      <div class="mine">
+        <button class="btn go" id="send">Send it</button>
+        <div id="linkrow" hidden><input id="link" readonly aria-label="Link to your letter"><button class="btn go" id="copy">Copy link</button><button class="btn go" id="share">Share</button></div>
+        <button class="btn" id="edit">Edit letter</button>
+        <button class="btn" data-close>Back to the booth</button>
+      </div>
+      <div class="theirs">
+        <a class="btn" id="keep" download="photo-strip.jpg">Save the strip</a>
+        <button class="btn go" id="own">Make your own</button>
+      </div>
+      <button class="btn" id="replay">Seal it again</button>
+      <label class="chk"><input type="checkbox" id="slow">Slow motion</label>
+      <p id="sendmsg" role="status"></p>
+    </div>
+  </div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="wax">
+  <path d="M34 2 C42 0 47 6 54 8 C62 12 62 20 65 27 C69 36 63 41 62 48 C59 57 51 58 45 63 C37 69 30 65 23 63 C14 61 11 54 6 48 C0 40 4 34 4 26 C5 17 12 14 17 8 C22 2 28 4 34 2 Z" fill="#8a2f55"/>
+  <circle cx="34" cy="34" r="23" fill="#9c3d66"/>
+  <path d="M34 48 C12 34 20 18 34 28 C48 18 56 34 34 48 Z" fill="#ffd6e0"/>
+</g></defs></svg>
+</dialog>
+<script src="flowers.js"></script>
+<script src="letter.js"></script>
+<script src="settings.js"></script>
+<script src="send.js"></script>
+<script src="poses.js"></script>
+<script src="scenes.js"></script>
+<script src="backdrop.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+// 2 x 7 inches at 300 dpi
+const W=600,H=2100,M=36,PW=528,PH=432,GAP=24,slotY=i=>M+i*(PH+GAP);
+const DESIGNS=[
+ {n:'White',bg:'#ffffff',ink:'#5b2a45'},
+ {n:'Black',bg:'#141014',ink:'#ffffff'},
+ {n:'Hearts',bg:'#ffb3c6',ink:'#8a2f55',p:'heart',c:'#ff7d9c'},
+ {n:'Checks',bg:'#ffffff',ink:'#0b4f9e',p:'check',c:'#a9d3ff'},
+ {n:'Butter',bg:'#fff1c2',ink:'#5b2a45',p:'dot',c:'#f9d98a'},
+ {n:'Lilac',bg:'#dccff5',ink:'#5b2a45',p:'stripe',c:'#cdbcf0'}];
+const FILMS=[['Color','none'],['Black & white','grayscale(1) contrast(1.15)'],['Sepia','sepia(.85)'],['Faded','contrast(.82) brightness(1.08) saturate(.75) sepia(.15)']];
+const TIMERS=[3,5,10];
+const shots=Array(8).fill(null);   // unfiltered canvases. 0-3 is person 1, 4-7 is person 2
+const refs=[null,null,null,null];  // the 4 poses to copy in Match a picture
+const MODES=['Solo','Duo','Match a picture'];
+const S={design:2,film:0,timer:3,line:null,flower:1,mirror:true,scene:0,mode:0,side:0,cut:0};
+try{Object.assign(S,JSON.parse(localStorage.getItem('booth')||'{}'))}catch{}
+if(!DESIGNS[S.design])S.design=2;if(!FILMS[S.film])S.film=0;if(!TIMERS.includes(S.timer))S.timer=3;
+const today=()=>new Date().toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+const BLOOMS=['None','Corners','Bouquet'];if(!BLOOMS[S.flower])S.flower=1;
+const flowerImg=n=>Object.assign(new Image(),{src:URL.createObjectURL(new Blob([FLOWERS[n]],{type:'image/svg+xml'}))});
+const corner=flowerImg('corner'),bouquet=flowerImg('bouquet');
+if(!MODES[S.mode])S.mode=0;
+const mine=()=>S.mode==1?[0,1,2,3,4,5,6,7]:[0,1,2,3];                       // the photos the camera has to take
+const cols=()=>S.mode==0?[0]:S.mode==1?[0,4]:S.side?[0,'ref']:['ref',0];      // the strips, left to right
+const next=()=>{const m=mine().filter(i=>!shots[i]);return m.length?m.filter(i=>(i>3)==(m[0]>3)):[]};  // one person at a time
+const keep=()=>{try{localStorage.setItem('booth',JSON.stringify(S))}catch{}};
+// Backdrops: 0 is the real room, then the drawings in scenes.js, then the person's own picture
+const SCENES=[{name:'My real room'},...window.SCENES.map(x=>{const img=new Image();
+  img.src=URL.createObjectURL(new Blob([x.svg],{type:'image/svg+xml'}));return{name:x.name,img}}),{name:'My own picture',own:true}];
+const OWN=SCENES.length-1;if(!(S.scene>=0&&S.scene<OWN))S.scene=0;
+const sceneImg=()=>{const m=SCENES[S.scene].img;return m?.complete&&m.naturalWidth?m:null};
+const cuts=new WeakMap(),done=new WeakMap();     // finished work, so typing a caption doesn't redo it
+let stream=null,busy=false,stopped=false,target=null,noCam=false;
+
+const newCanvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+function paper(g,d,w,h){
+  g.fillStyle=d.bg;g.fillRect(0,0,w,h);if(!d.p)return;
+  g.fillStyle=d.c;const s=50;
+  for(let y=0,r=0;y<h+s;y+=s,r++)for(let x=0,c=0;x<w+s;x+=s,c++){
+    if(d.p=='check'){if((r+c)%2)g.fillRect(x,y,s,s)}
+    else if(d.p=='stripe'){if(r==0&&c%2)g.fillRect(x,0,s,h)}
+    else if((r+c)%2==0){g.beginPath();
+      if(d.p=='dot')g.arc(x+12,y+12,11,0,7);
+      else{const a=x+12,b=y+8;g.moveTo(a,b+22);g.bezierCurveTo(a-26,b+4,a-12,b-14,a,b);g.bezierCurveTo(a+12,b-14,a+26,b+4,a,b+22)}
+      g.fill()}
+  }
+}
+function develop(src,film){
+  if(!film)return src;
+  const c=newCanvas(src.width,src.height),g=c.getContext('2d');g.drawImage(src,0,0);
+  const im=g.getImageData(0,0,c.width,c.height),a=im.data;
+  for(let i=0;i<a.length;i+=4){
+    const r=a[i],q=a[i+1],b=a[i+2],l=.3*r+.59*q+.11*b;
+    if(film==1){a[i]=a[i+1]=a[i+2]=(l-128)*1.15+128}
+    else if(film==2){a[i]=l*1.07+14;a[i+1]=l*.93+4;a[i+2]=l*.74}
+    else{const f=(v,o)=>(l+(v-l)*.72)*.8+o;a[i]=f(r,42);a[i+1]=f(q,34);a[i+2]=f(b,32)}
+  }
+  g.putImageData(im,0,0);return c;
+}
+// raw photo -> swap the background -> film look
+function finish(s){
+  const sc=sceneImg()&&Backdrop.ready?sceneImg():null,key=(sc?sc.src:'')+S.film,old=done.get(s);
+  if(old?.key==key)return old.out;
+  let c=s;
+  if(sc){if(!cuts.has(s))cuts.set(s,Backdrop.cut(s));c=Backdrop.paste(s,cuts.get(s),sc)}
+  const out=develop(c,S.film);done.set(s,{key,out});return out;
+}
+// live preview: the same steps on every camera frame
+function live(){
+  const on=!!(stream&&sceneImg()&&Backdrop.ready),v=$('vid'),l=$('live');
+  if(on&&v.videoWidth){
+    const s=snap(v,v.videoWidth,v.videoHeight,S.mirror,1);
+    l.getContext('2d').drawImage(Backdrop.paste(s,Backdrop.cut(s),sceneImg()),0,0);l.hidden=false;
+  }else l.hidden=true;
+  if(stream)requestAnimationFrame(live);
+}
+// cartoon stand-ins until there are real photos
+function pose(g,i,y){
+  const x=M,cx=x+PW/2+[0,-24,26,0][i],cy=y+220;
+  g.save();g.beginPath();g.rect(x,y,PW,PH);g.clip();
+  g.fillStyle=['#8fd3e8','#ffd84d','#9fe0b8','#f58aa5'][i];g.fillRect(x,y,PW,PH);if(sceneImg())Backdrop.cover(g,sceneImg(),x,y,PW,PH);
+  g.fillStyle=['#c0122f','#1f6fc4','#f2f2f2','#5a2ca0'][i];g.beginPath();g.ellipse(cx,y+PH+40,190,140,0,0,7);g.fill();
+  g.fillStyle='#3a1a12';g.beginPath();g.ellipse(cx,cy-22,132,140,0,0,7);g.fill();
+  g.fillStyle='#d99a6c';g.fillRect(cx-34,cy+70,68,70);
+  g.fillStyle='#eab284';g.beginPath();g.ellipse(cx,cy+8,104,116,0,0,7);g.fill();
+  g.fillStyle='#3a1a12';g.beginPath();g.ellipse(cx,cy-94,104,44,0,0,7);g.fill();
+  g.strokeStyle=g.fillStyle='#2a0f0a';g.lineWidth=9;g.lineCap='round';
+  const eye=(ex,shut)=>{g.beginPath();if(shut){g.arc(ex,cy+6,18,Math.PI*1.1,Math.PI*1.9);g.stroke()}else{g.arc(ex,cy-4,11,0,7);g.fill()}};
+  eye(cx-40,i==2);eye(cx+40,i==1||i==2);
+  g.beginPath();
+  if(i==0){g.arc(cx,cy+34,34,.3,Math.PI-.3);g.stroke()}
+  else if(i==1){g.arc(cx,cy+38,36,0,Math.PI);g.closePath();g.fill();g.fillStyle='#f0607a';g.beginPath();g.ellipse(cx+4,cy+76,18,24,0,0,7);g.fill()}
+  else if(i==2){g.arc(cx,cy+34,44,0,Math.PI);g.closePath();g.fill()}
+  else{g.ellipse(cx,cy+58,20,27,0,0,7);g.fill()}
+  g.restore();
+}
+function drawStrip(g,col){
+  const d=DESIGNS[S.design];
+  g.beginPath();g.rect(0,0,W,H);g.clip();paper(g,d,W,H);
+  for(let i=0;i<4;i++){
+    const y=slotY(i);
+    if(col=='ref'){if(refs[i])g.drawImage(refs[i],M,y,PW,PH)}
+    else if(shots[col+i])g.drawImage(finish(shots[col+i]),M,y,PW,PH);
+    else pose(g,col?3-i:i,y);
+  }
+  // footer
+  const cap=(S.line??today()).trim();      // null means nobody has typed yet, so use the date
+  g.textAlign='center';g.textBaseline='middle';
+  const mid=(slotY(3)+PH+H)/2;
+  if(cap){
+    let z=92;do g.font=`500 ${z}px Caveat, cursive`;while(g.measureText(cap).width>PW-60&&(z-=2)>24);
+    const w=g.measureText(cap).width+70;
+    if(d.p){g.fillStyle=d.bg;g.beginPath();g.roundRect?g.roundRect(W/2-w/2,mid-62,w,124,40):g.rect(W/2-w/2,mid-62,w,124);g.fill()}
+    g.fillStyle=d.ink;g.fillText(cap,W/2,mid+4);
+  }
+  if(S.flower==1&&corner.naturalWidth){
+    g.drawImage(corner,0,0,225,165);
+    g.save();g.translate(W,mid-32);g.scale(-1,-1);g.drawImage(corner,0,0,225,165);g.restore();
+  }
+  if(S.flower==2&&bouquet.naturalWidth)g.drawImage(bouquet,W-192,slotY(3)+PH-206,184,260);
+}
+function draw(){
+  const c=$('cv'),cs=cols(),two=cs.length>1;
+  if(c.width!=W*cs.length)c.width=W*cs.length;
+  const g=c.getContext('2d');
+  cs.forEach((col,x)=>{g.save();g.translate(x*W,0);drawStrip(g,col);g.restore()});
+  document.body.classList.toggle('two',two);
+  const need=mine(),n=need.filter(i=>shots[i]).length,full=n==need.length;
+  $('dl').disabled=$('dl2').disabled=!full||busy;
+  $('dl').textContent=two?'Download both strips':'Download strip';
+  $('dl2').textContent=two?'Print sheet, both on a 5x7':'Print sheet, 2 on a 5x7';
+  $('clear').hidden=!n||busy;$('toletter').disabled=$('modeset').disabled=busy;
+  $('start').textContent=S.mode==1?(full?'Start a new duo':next()[0]>3?'Start person 2':'Start person 1'):full?'Take 4 new ones':n?'Take the rest':'Start';
+  // one see-through button on top of every photo
+  const box=$('strip');box.querySelectorAll('button').forEach(b=>b.remove());
+  cs.forEach((col,x)=>{for(let i=0;i<4;i++){
+    const b=document.createElement('button'),t=document.createElement('span'),at=col+i,ref=col=='ref';
+    b.type='button';b.disabled=busy;t.textContent=ref?'Change':shots[at]?'Retake':'Take this one';b.append(t);
+    b.setAttribute('aria-label',ref?`Change the picture to copy, pose ${i+1}`:`${shots[at]?'Retake':'Take'} photo ${i+1}${S.mode==1?` of person ${col?2:1}`:''}`);
+    Object.assign(b.style,{left:(x*W+M)/(W*cs.length)*100+'%',width:PW/(W*cs.length)*100+'%',top:slotY(i)/H*100+'%',height:PH/H*100+'%'});
+    b.addEventListener('click',()=>{if(ref)$('refFile').click();else if(noCam){target=at;$('file').click()}else session([at])});
+    box.append(b);
+  }});
+  if(!busy)showRef(next()[0]??mine()[0]);
+}
+// the pose to copy, next to the camera
+function showRef(i){
+  const pic=S.mode==2?refs[i%4]:S.mode==1&&i>3&&shots[i-4]?finish(shots[i-4]):null;
+  $('refbox').hidden=!pic;$('views').classList.toggle('right',S.mode==2&&S.side==1);
+  if(!pic)return;
+  $('ref').getContext('2d').drawImage(pic,0,0,1056,864);$('refsay').textContent=`Pose ${i%4+1} of 4`;
+}
+const say=t=>{$('msg').textContent=t};
+const hint=t=>{$('hint').textContent=t;$('hint').hidden=!t};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+// crop any source to the photo window
+function snap(src,w,h,flip,size=2){
+  const c=newCanvas(PW*size,PH*size),g=c.getContext('2d'),k=Math.max(c.width/w,c.height/h);
+  if(flip){g.translate(c.width,0);g.scale(-1,1)}
+  g.imageSmoothingQuality='high';
+  g.drawImage(src,(c.width-w*k)/2,(c.height-h*k)/2,w*k,h*k);return c;
+}
+function camOff(){stream?.getTracks().forEach(t=>t.stop());stream=null;$('vid').srcObject=null;$('view').classList.remove('open')}
+async function camOn(){
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('none');
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1920},height:{ideal:1080}}});
+  $('vid').srcObject=stream;await $('vid').play();
+  $('view').classList.add('open');requestAnimationFrame(live);
+}
+async function session(slots){
+  if(busy)return;busy=true;stopped=false;$('saveimg').replaceChildren();
+  hint('Asking for your camera. Allow it, and if the page reloads, press Start again.');
+  $('start').disabled=$('pick').disabled=true;draw();
+  if(S.scene&&!Backdrop.ready){hint('Getting your backdrop ready...');await getBackdrop()}
+  hint('Asking for your camera. Allow it, and if the page reloads, press Start again.');
+  try{
+    await camOn();hint('');$('cancel').hidden=false;await wait(800);
+    for(const [k,i] of slots.entries()){
+      showRef(i);
+      for(let n=S.timer;n&&!stopped;n--){$('num').textContent=n;
+        say(`Photo ${k+1} of ${slots.length}`);await wait(1000)}
+      $('num').textContent='';if(stopped)break;
+      const v=$('vid');shots[i]=snap(v,v.videoWidth,v.videoHeight,S.mirror);
+      $('flash').classList.remove('on');void $('flash').offsetWidth;$('flash').classList.add('on');
+      draw();await wait(900);if(stopped)break;
+    }
+    const left=next(),swap=S.mode==1&&left.length==4&&left[0]==4;
+    hint(!left.length?(S.mode?'That’s your pair!':'That’s your strip!'):swap?'Swap places! Person 2, copy the poses or do your own.':'Stopped. Your finished photos are kept.');
+    say(!left.length?'Tap any photo to retake it.':swap?'Press Start person 2 when you’re ready.':'Press Start to finish.');
+  }catch(e){
+    noCam=true;
+    hint(e.name=='NotFoundError'?'No camera found. Use your own photos.':'The camera isn’t available here. Use your own photos.');
+    say('Tap a spot on the strip to add a photo.');
+  }
+  camOff();busy=false;$('cancel').hidden=true;$('start').disabled=$('pick').disabled=false;draw();
+}
+async function addFiles(files){
+  const slots=target!=null?[target]:mine().filter(i=>!shots[i]);
+  if(!slots.length)slots.push(...mine());
+  target=null;let bad=0;
+  for(const f of [...files].slice(0,slots.length)){
+    const u=URL.createObjectURL(f),im=new Image();
+    try{im.src=u;await im.decode();shots[slots.shift()]=snap(im,im.naturalWidth,im.naturalHeight,false)}catch{bad++}
+    URL.revokeObjectURL(u);
+  }
+  draw();const left=mine().filter(i=>!shots[i]).length;
+  say(bad?'A photo couldn’t be read. Try a JPEG or PNG.':left?`${left} more to go.`:'Tap any photo to swap it.');
+  if(!left)hint(S.mode?'That’s your pair!':'That’s your strip!');
+}
+// Match a picture: cut whatever was uploaded into 4 poses
+let source=null;                                    // null means the cat
+function cutPicture(){
+  if(!source)return;
+  if(source.length>1)source.slice(0,4).forEach((im,i)=>refs[i]=snap(im,im.naturalWidth,im.naturalHeight,false));   // separate photos
+  else{
+    const im=source[0],iw=im.naturalWidth,ih=im.naturalHeight,half=S.cut>1,one=S.cut==0;
+    const x=S.cut==3?iw/2:0,w=half?iw/2:iw,top=ih*$('top').value/100,h=(ih-top-ih*$('bot').value/100)/(one?1:4),pad=one?0:w*.03;
+    for(let i=0;i<4;i++){
+      const c=newCanvas(Math.round(w-pad*2),Math.round(h-pad*2));
+      c.getContext('2d').drawImage(im,x+pad,top+(one?0:i*h)+pad,c.width,c.height,0,0,c.width,c.height);
+      refs[i]=snap(c,c.width,c.height,false);
+    }
+  }
+  draw();
+}
+async function useCat(){
+  source=null;$('cutset').hidden=true;$('refMsg').textContent='';
+  const ims=POSES.map(t=>Object.assign(new Image(),{src:URL.createObjectURL(new Blob([t],{type:'image/svg+xml'}))}));
+  await Promise.all(ims.map(i=>i.decode()));if(source)return;
+  ims.forEach((im,i)=>refs[i]=snap(im,1056,864,false));draw();
+}
+async function usePictures(files){
+  try{
+    const ims=await Promise.all(files.map(async f=>{const im=new Image();im.src=URL.createObjectURL(f);await im.decode();return im}));
+    if(!ims.length)return;
+    source=ims;$('top').value=$('bot').value=0;$('cutset').hidden=ims.length>1;
+    if(ims.length==1){S.cut=ims[0].naturalHeight/ims[0].naturalWidth>2.2?1:0;$('cut'+S.cut).checked=true}
+    $('refMsg').textContent=ims.length>1?'':S.cut?'Looks like a strip, so I cut it into 4. Trim the ends if the photos don’t line up.':'Two strips side by side in one picture? Pick the left or right one.';
+    cutPicture();
+  }catch{$('refMsg').textContent='That picture couldn’t be read. Try a JPEG or PNG.'}
+}
+
+// tag the PNG as 300 dpi so it prints at true size
+async function png(c){
+  const b=await new Promise(r=>c.toBlob(r,'image/png')),a=new Uint8Array(await b.arrayBuffer());
+  const k=new Uint8Array(21),v=new DataView(k.buffer);
+  v.setUint32(0,9);k.set([112,72,89,115],4);v.setUint32(8,11811);v.setUint32(12,11811);k[16]=1;
+  let crc=-1;for(let i=4;i<17;i++){crc^=k[i];for(let j=0;j<8;j++)crc=crc&1?crc>>>1^0xEDB88320:crc>>>1}
+  v.setUint32(17,~crc>>>0);
+  return new Blob([a.slice(0,33),k,a.slice(33)],{type:'image/png'});
+}
+let saver=null;const hosted=!!window.claude?.use;
+if(hosted)window.claude.use('downloads').then(d=>saver=d).catch(()=>{});
+async function save(c,filename){
+  const data=await png(c);
+  if(!hosted){const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();return say('Saved to your downloads.')}
+  if(saver)try{await saver.save({filename,data});return say('Saved.')}catch{}
+  const im=new Image();im.src=URL.createObjectURL(data);im.alt='Finished strip';
+  $('saveimg').replaceChildren(im);say('Not downloaded. Right-click or press and hold the picture below to save it.');
+}
+function sheet(){
+  const c=newCanvas(1500,2100),g=c.getContext('2d'),v=$('cv');g.fillStyle='#fff';g.fillRect(0,0,1500,2100);
+  g.drawImage(v,150,0);if(v.width==W)g.drawImage(v,750,0);
+  g.fillStyle='#bbb';for(const x of [149,749,1350])g.fillRect(x,0,2,2100);return c;
+}
+
+async function getBackdrop(){
+  if(!S.scene||Backdrop.ready)return;
+  $('sceneMsg').textContent='Loading the cutout tool, about 4 MB. Only slow the first time.';
+  try{await Backdrop.load();$('sceneMsg').textContent=''}
+  catch(e){
+    console.error('Backdrop failed:',e);      // the real reason, for F12 > Console
+    S.scene=0;$('scene0').checked=true;
+    $('sceneMsg').textContent=(String(e?.message).startsWith('missing file')
+      ?'The backdrop files didn’t load. Check that the vision folder is next to index.html.'
+      :'The backdrop couldn’t start in this browser. Update it, or try Chrome or Edge.')+' Your real room will show for now.';
+  }
+  keep();draw();
+}
+// controls
+const radios=(id,items,key,val)=>{$(id).innerHTML=items.map((t,i)=>`<label><input type="radio" name="${key}" id="${key}${i}" ${S[key]==val(i)?'checked':''}><span>${t}</span></label>`).join('');
+  $(id).addEventListener('change',e=>{S[key]=val(+e.target.id.slice(key.length));look()})};
+radios('designs',DESIGNS.map(d=>`<canvas width="100" height="100"></canvas>${d.n}`),'design',i=>i);
+document.querySelectorAll('#designs canvas').forEach((c,i)=>paper(c.getContext('2d'),DESIGNS[i],100,100));
+radios('scenes',SCENES.map(x=>(x.img?`<img src="${x.img.src}" alt="">`:'')+x.name),'scene',i=>i);
+$('scenes').addEventListener('change',getBackdrop);
+$('scene'+OWN).addEventListener('click',()=>$('sceneFile').click());
+$('sceneFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const im=new Image();im.src=URL.createObjectURL(f);
+  try{await im.decode();SCENES[OWN].img=im;look()}catch{$('sceneMsg').textContent='That picture couldn’t be read. Try a JPEG or PNG.'}
+});
+radios('flowers',BLOOMS,'flower',i=>i);
+radios('films',FILMS.map(f=>f[0].replace('&','&amp;')),'film',i=>i);
+radios('timers',TIMERS.map(t=>t+' sec'),'timer',i=>TIMERS[i]);
+function look(){keep();$('vid').style.filter=FILMS[S.film][1];$('live').style.filter=FILMS[S.film][1];$('vid').classList.toggle('flip',S.mirror);draw()}
+$('cap').value=S.line??today();$('mirror').checked=S.mirror;
+$('cap').addEventListener('input',e=>{S.line=e.target.value;look()});
+$('mirror').addEventListener('change',e=>{S.mirror=e.target.checked;look()});
+const reset=()=>{shots.fill(null);$('saveimg').replaceChildren();draw()};
+$('start').addEventListener('click',()=>{
+  if(!next().length&&S.mode==1)reset();
+  const s=next();session(s.length?s:mine());
+});
+radios('modes',MODES,'mode',i=>i);radios('sides',['Left','Right'],'side',i=>i);radios('cuts',['One picture','Strip of 4','2 strips: left one','2 strips: right one'],'cut',i=>i);
+function mode(){
+  $('picset').hidden=S.mode!=2;
+  hint(['Four photos, one strip. Ready?','Person 1 goes first, then swap.','Copy each pose. Ready?'][S.mode]);
+  say(mine().some(i=>shots[i])?'Tap any photo to retake it.':'Sample poses. Yours will replace them.');
+}
+$('modes').addEventListener('change',mode);mode();
+$('cuts').addEventListener('change',cutPicture);
+for(const i of ['top','bot'])$(i).addEventListener('input',cutPicture);
+$('refpick').addEventListener('click',()=>$('refFile').click());
+$('refFile').addEventListener('change',e=>{usePictures([...e.target.files]);e.target.value=''});
+$('refcat').addEventListener('click',useCat);
+$('cancel').addEventListener('click',()=>{stopped=true;$('num').textContent=''});
+$('pick').addEventListener('click',()=>{target=null;$('file').click()});
+$('file').addEventListener('change',e=>{addFiles([...e.target.files]);e.target.value=''});
+$('clear').addEventListener('click',()=>{reset();mode()});
+$('toletter').addEventListener('click',()=>openLetter($('cv')));
+$('dl').addEventListener('click',()=>save($('cv'),S.mode?'photo-strips-side-by-side.png':'photo-strip-2x7.png'));
+$('dl2').addEventListener('click',()=>save(sheet(),'photo-strips-5x7-sheet.png'));
+look();
+Promise.all([document.fonts.load('500 40px Caveat'),corner.decode(),bouquet.decode()]).then(draw,()=>{});
+Promise.all(SCENES.map(x=>x.img?.decode())).then(draw,draw);
+getBackdrop();useCat();
+}
+</script>
+</body>
+</html>
