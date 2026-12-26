@@ -488,11 +488,16 @@ function sheet(){
 
 async function getBackdrop(){
   if(!S.scene||Backdrop.ready)return;
-  $('sceneMsg').textContent='Loading the cutout tool, about 4 MB. Only slow the first time.';
-  try{await Backdrop.load();$('sceneMsg').textContent=''}
+  $('sceneMsg').textContent='Loading your backdrop. This is only slow the first time.';
+  if(!busy)hint('Loading your backdrop...');
+  try{
+    try{await Backdrop.load()}
+    catch{await wait(800);await Backdrop.load()}     // one hiccup shouldn't make anyone click twice
+    $('sceneMsg').textContent='';if(!busy)hint('Backdrop ready!');
+  }
   catch(e){
     console.error('Backdrop failed:',e);      // the real reason, for F12 > Console
-    S.scene=0;$('scene0').checked=true;
+    S.scene=0;$('scene0').checked=true;if(!busy)hint('Backdrop didn’t load. Your real room will show.');
     $('sceneMsg').textContent=(String(e?.message).startsWith('missing file')
       ?'The backdrop files didn’t load. Check that the vision folder is next to index.html.'
       :'The backdrop couldn’t start in this browser. Update it, or try Chrome or Edge.')+' Your real room will show for now.';
@@ -547,6 +552,10 @@ look();
 Promise.all([document.fonts.load('500 40px Caveat'),corner.decode(),bouquet.decode()]).then(draw,()=>{});
 Promise.all(SCENES.map(x=>x.img?.decode())).then(draw,draw);
 getBackdrop();useCat();
+// Get the cutout tool ready quietly, so the first tap on a backdrop feels instant.
+// Skipped for people opening a letter, and for phones set to save data.
+if(!location.hash.startsWith('#letter-')&&!navigator.connection?.saveData)
+  setTimeout(()=>Backdrop.load().catch(()=>{}),1500);
 }
 </script>
 </body>
