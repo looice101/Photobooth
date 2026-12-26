@@ -16,7 +16,25 @@ async function ask(name, body) {
   return r.json();
 }
 
-let strip = null, link = '';
+// Save a picture the way each device likes it.
+// Computers: a normal download. Phones: the share menu, which has "Save Image".
+// If neither works (like inside Instagram), show the picture big so it can be pressed and held.
+window.savePicture = async file => {
+  if (!matchMedia('(pointer: coarse)').matches) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove();
+    return 'Saved to your downloads.';
+  }
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return ''; }
+    catch (e) { if (e.name == 'AbortError') return ''; }        // they closed the menu, that's fine
+  }
+  $('holdpic').src = URL.createObjectURL(file); $('hold').showModal();
+  return '';
+};
+$('holdclose').addEventListener('click', () => $('hold').close());
+
+let strip = null, link = '', gift = null;
 const openLetter = window.openLetter;
 window.openLetter = canvas => { strip = canvas; openLetter(canvas); };
 
@@ -70,13 +88,15 @@ async function receive() {
     imgs.forEach(i => { i.src = letter.strip; });
     await imgs[0].decode();
     box.classList.toggle('pair', imgs[0].naturalWidth / imgs[0].naturalHeight > .4);
-    $('keep').href = letter.strip;
+    const bytes = Uint8Array.from(atob(letter.strip.split(',')[1]), c => c.charCodeAt(0));
+    gift = new File([bytes], 'photo-strip.jpg', { type: 'image/jpeg' });
     $('seal').disabled = false; tip.textContent = ready; $('seal').focus({ preventScroll: true });
   } catch (e) {
     console.error('Opening failed:', e);
     tip.textContent = 'The letter didn’t load. Check your internet and refresh the page.';
   }
 }
+$('keep').addEventListener('click', () => { if (gift) savePicture(gift); });
 $('own').addEventListener('click', () => {
   history.replaceState(null, '', location.pathname);
   box.classList.remove('gift'); stage.classList.remove('open'); $('seal').disabled = false; box.close();

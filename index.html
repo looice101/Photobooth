@@ -195,7 +195,7 @@ aside{position:sticky;top:16px}
         <button class="btn" data-close>Back to the booth</button>
       </div>
       <div class="theirs">
-        <a class="btn" id="keep" download="photo-strip.jpg">Save the strip</a>
+        <button class="btn" id="keep">Save the strip</button>
         <button class="btn go" id="own">Make your own</button>
       </div>
       <button class="btn" id="replay">Seal it again</button>
@@ -209,6 +209,16 @@ aside{position:sticky;top:16px}
   <path d="M34 48 C12 34 20 18 34 28 C48 18 56 34 34 48 Z" fill="#ffd6e0"/>
 </g></defs></svg>
 </dialog>
+<dialog id="hold" aria-label="Save the picture">
+  <p>Press and hold the picture, then tap <b>Save</b>.</p>
+  <img id="holdpic" alt="Your photo strip">
+  <button class="btn go" id="holdclose">Done</button>
+</dialog>
+<style>
+#hold{border:0;border-radius:18px;padding:18px;max-width:min(420px,92vw);max-height:92dvh;background:#fff;color:var(--ink);text-align:center}
+#hold::backdrop{background:#5b2a45b3}#hold p{margin:0 0 12px}
+#hold img{display:block;max-width:100%;max-height:66dvh;margin:0 auto 14px;-webkit-touch-callout:default}
+</style>
 <script src="flowers.js"></script>
 <script src="letter.js"></script>
 <script src="settings.js"></script>
@@ -475,7 +485,7 @@ let saver=null;const hosted=!!window.claude?.use;
 if(hosted)window.claude.use('downloads').then(d=>saver=d).catch(()=>{});
 async function save(c,filename){
   const data=await png(c);
-  if(!hosted){const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();return say('Saved to your downloads.')}
+  if(!hosted){const t=await savePicture(new File([data],filename,{type:'image/png'}));return say(t||'Tap any photo to retake it.')}
   if(saver)try{await saver.save({filename,data});return say('Saved.')}catch{}
   const im=new Image();im.src=URL.createObjectURL(data);im.alt='Finished strip';
   $('saveimg').replaceChildren(im);say('Not downloaded. Right-click or press and hold the picture below to save it.');
