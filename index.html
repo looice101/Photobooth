@@ -6,9 +6,23 @@
 <title>Photo strip booth</title>
 <meta name="claude:search" content="An online photo booth that takes four photos on a countdown and lays them out as a classic 2 by 7 inch photo strip, solo, as a side by side duo, or next to an uploaded meme or old strip to copy. People pick a drawn backdrop that replaces the room behind them, like a green screen, plus a film look and strip design, add one line of text and flowers, retake single shots, put the strip in a letter with an envelope that opens, and download the strip or a two-strip 5 by 7 print sheet. Pastel pink with rose curtains. Also called a photobooth, selfie strip or photo strip maker.">
 <script>
-// If something breaks while loading, say so on the curtain instead of leaving a dead Start button
-addEventListener('error',e=>{const h=document.getElementById('hint');
-  if(h&&(e.message||(e.target&&e.target.tagName=='SCRIPT'))){h.hidden=false;h.textContent='Something didn’t load. Refresh, or open this page in Safari or Chrome.'}},true);
+// If something breaks, show the real reason in small print on the curtain, so a screenshot is enough to fix it
+window.oops=function(where,e){
+  if(window.console)console.error(where,e);
+  var h=document.getElementById('oops');if(!h)return;
+  h.hidden=false;
+  if(h.textContent.length<260)h.textContent+=(h.textContent?' / ':'Problem: ')+where+': '+((e&&e.message)||e);
+};
+// one broken piece should never stop the others
+window.safe=function(where,fn){try{return fn()}catch(e){oops(where,e)}};
+addEventListener('error',function(e){
+  if(e.target&&e.target.tagName=='SCRIPT')return oops('did not load',e.target.src.split('/').pop());
+  // skip errors from scripts that Messenger or Instagram add to every page
+  if(e.message&&e.filename&&e.filename.indexOf(location.host)>-1)oops(e.filename.split('/').pop().split('#')[0]+' line '+e.lineno,e.message);
+},true);
+document.addEventListener('DOMContentLoaded',function(){
+  if(/FBAN|FBAV|FB_IAB|FBIOS|Messenger|Instagram|TikTok|musical_ly|Snapchat|Line\//i.test(navigator.userAgent)){var n=document.getElementById('inapp');if(n)n.hidden=false}
+});
 </script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grand+Hotel&family=Caveat:wght@500&family=Nunito:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="letter.css">
@@ -42,6 +56,7 @@ h1{font:400 clamp(42px,7vw,62px)/1.05 "Grand Hotel",cursive;margin:0 0 16px;text
 .open .cur{transform:scaleX(0)}
 .rail{position:absolute;inset:0 0 auto;height:12px;background:linear-gradient(#fff,#c9a2ae)}
 #hint{position:absolute;inset:auto 16px 20px;margin:auto;width:fit-content;max-width:90%;background:#fff;color:#5b2a45;border-radius:12px;padding:8px 16px;font-weight:600;text-align:center}
+#oops{position:absolute;inset:20px 10px auto;margin:0;padding:6px 10px;border-radius:10px;background:#fffc;color:#5b2a45;font-size:13px;overflow-wrap:anywhere;z-index:2}
 #num{position:absolute;inset:0;display:grid;place-items:center;font:400 clamp(110px,24vw,210px)/1 "Grand Hotel",cursive;color:#fff;-webkit-text-stroke:3px #5b2a45;pointer-events:none}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 #flash.on{animation:fl .5s}
@@ -68,6 +83,7 @@ h1{font:400 clamp(42px,7vw,62px)/1.05 "Grand Hotel",cursive;margin:0 0 16px;text
     <video id="vid" class="flip" playsinline muted></video>
     <canvas id="live" width="528" height="432" hidden></canvas>
     <div class="cur l"></div><div class="cur r"></div><div class="rail"></div>
+    <p id="oops" hidden></p>
     <p id="hint" role="status">Four photos, one strip. Ready?</p>
     <div id="num" aria-live="assertive"></div>
     <div id="flash"></div>
@@ -374,7 +390,8 @@ function draw(){
   const c=$('cv'),cs=cols(),two=cs.length>1;
   if(c.width!=W*cs.length)c.width=W*cs.length;
   const g=c.getContext('2d');
-  cs.forEach((col,x)=>{g.save();g.translate(x*W,0);drawStrip(g,col);g.restore()});
+  if(!g)oops('strip','no canvas');
+  else cs.forEach((col,x)=>{g.save();g.translate(x*W,0);safe('drawing',()=>drawStrip(g,col));g.restore()});
   document.body.classList.toggle('two',two);
   const need=mine(),n=need.filter(i=>shots[i]).length,full=n==need.length;
   $('dl').disabled=$('dl2').disabled=!full||busy;
@@ -426,7 +443,7 @@ async function camOn(){
 async function session(slots){
   if(busy)return;busy=true;stopped=false;$('saveimg').replaceChildren();
   hint('Asking for your camera. Allow it, and if the page reloads, press Start again.');
-  $('start').disabled=$('pick').disabled=true;draw();
+  $('start').disabled=$('pick').disabled=true;safe('draw',draw);
   // photos are kept without the backdrop, so a slow one can be added after they're taken
   if(S.scene&&!Backdrop.ready){hint('Getting your backdrop ready...');await Promise.race([getBackdrop(),wait(6000)])}
   hint('Asking for your camera. Allow it, and if the page reloads, press Start again.');
@@ -446,10 +463,11 @@ async function session(slots){
     say(!left.length?'Tap any photo to retake it.':swap?'Press Start person 2 when you’re ready.':'Press Start to finish.');
   }catch(e){
     noCam=true;
+    oops('camera',(e.name||'')+' '+(e.message||''));
     hint(e.name=='NotFoundError'?'No camera found. Use your own photos.':'Your camera is blocked here. Open this page in Safari or Chrome, or use your own photos.');
     say('Tap a spot on the strip to add a photo.');
   }
-  camOff();busy=false;$('cancel').hidden=true;$('start').disabled=$('pick').disabled=false;draw();
+  camOff();busy=false;$('cancel').hidden=true;$('start').disabled=$('pick').disabled=false;safe('draw',draw);
 }
 async function addFiles(files){
   const slots=target!=null?[target]:mine().filter(i=>!shots[i]);
@@ -539,14 +557,15 @@ async function getBackdrop(){
   keep();draw();
 }
 // controls
+const on=(id,ev,f)=>{const el=$(id);el?el.addEventListener(ev,f):oops('missing',id)};
 const radios=(id,items,key,val)=>{$(id).innerHTML=items.map((t,i)=>`<label><input type="radio" name="${key}" id="${key}${i}" ${S[key]==val(i)?'checked':''}><span>${t}</span></label>`).join('');
   $(id).addEventListener('change',e=>{S[key]=val(+e.target.id.slice(key.length));look()})};
 radios('designs',DESIGNS.map(d=>`<canvas width="100" height="100"></canvas>${d.n}`),'design',i=>i);
 document.querySelectorAll('#designs canvas').forEach((c,i)=>paper(c.getContext('2d'),DESIGNS[i],100,100));
 radios('scenes',SCENES.map(x=>(x.thumb?`<img src="${x.thumb}" alt="">`:'')+x.name),'scene',i=>i);
-$('scenes').addEventListener('change',getBackdrop);
+on('scenes','change',getBackdrop);
 $('scene'+OWN).addEventListener('click',()=>$('sceneFile').click());
-$('sceneFile').addEventListener('change',async e=>{
+on('sceneFile','change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   const im=new Image();im.src=URL.createObjectURL(f);
   try{await im.decode();SCENES[OWN].img=flat(im,im.src);look()}catch{$('sceneMsg').textContent='That picture couldn’t be read. Try a JPEG or PNG.'}
@@ -556,10 +575,10 @@ radios('films',FILMS.map(f=>f[0].replace('&','&amp;')),'film',i=>i);
 radios('timers',TIMERS.map(t=>t+' sec'),'timer',i=>TIMERS[i]);
 function look(){keep();$('vid').style.filter=FILMS[S.film][1];$('live').style.filter=FILMS[S.film][1];$('vid').classList.toggle('flip',S.mirror);draw()}
 $('cap').value=S.line??today();$('mirror').checked=S.mirror;
-$('cap').addEventListener('input',e=>{S.line=e.target.value;look()});
-$('mirror').addEventListener('change',e=>{S.mirror=e.target.checked;look()});
+on('cap','input',e=>{S.line=e.target.value;look()});
+on('mirror','change',e=>{S.mirror=e.target.checked;look()});
 const reset=()=>{shots.fill(null);$('saveimg').replaceChildren();draw()};
-$('start').addEventListener('click',()=>{
+on('start','click',()=>{
   if(!next().length&&S.mode==1)reset();
   const s=next();session(s.length?s:mine());
 });
@@ -569,25 +588,24 @@ function mode(){
   hint(['Four photos, one strip. Ready?','Person 1 goes first, then swap.','Copy each pose. Ready?'][S.mode]);
   say(mine().some(i=>shots[i])?'Tap any photo to retake it.':'Sample poses. Yours will replace them.');
 }
-$('modes').addEventListener('change',mode);mode();
-$('cuts').addEventListener('change',cutPicture);
-for(const i of ['top','bot'])$(i).addEventListener('input',cutPicture);
-$('refpick').addEventListener('click',()=>$('refFile').click());
-$('refFile').addEventListener('change',e=>{usePictures([...e.target.files]);e.target.value=''});
-$('refcat').addEventListener('click',useCat);
-$('cancel').addEventListener('click',()=>{stopped=true;$('num').textContent=''});
-$('pick').addEventListener('click',()=>{target=null;$('file').click()});
-$('file').addEventListener('change',e=>{addFiles([...e.target.files]);e.target.value=''});
-$('clear').addEventListener('click',()=>{reset();mode()});
-$('toletter').addEventListener('click',()=>openLetter($('cv')));
-$('dl').addEventListener('click',()=>save($('cv'),S.mode?'photo-strips-side-by-side.png':'photo-strip-2x7.png'));
-$('dl2').addEventListener('click',()=>save(sheet(),'photo-strips-5x7-sheet.png'));
-if(/FBAN|FBAV|FB_IAB|Messenger|Instagram|TikTok|musical_ly|Snapchat|Line\//i.test(navigator.userAgent))$('inapp').hidden=false;
-$('copysite').addEventListener('click',async()=>{
+on('modes','change',mode);safe('mode',mode);
+on('cuts','change',cutPicture);
+for(const i of ['top','bot'])on(i,'input',cutPicture);
+on('refpick','click',()=>$('refFile').click());
+on('refFile','change',e=>{usePictures([...e.target.files]);e.target.value=''});
+on('refcat','click',useCat);
+on('cancel','click',()=>{stopped=true;$('num').textContent=''});
+on('pick','click',()=>{target=null;$('file').click()});
+on('file','change',e=>{addFiles([...e.target.files]);e.target.value=''});
+on('clear','click',()=>{reset();mode()});
+on('toletter','click',()=>openLetter($('cv')));
+on('dl','click',()=>save($('cv'),S.mode?'photo-strips-side-by-side.png':'photo-strip-2x7.png'));
+on('dl2','click',()=>save(sheet(),'photo-strips-5x7-sheet.png'));
+on('copysite','click',async()=>{
   try{await navigator.clipboard.writeText(location.href);$('copysite').textContent='Copied! Paste it in Safari'}
   catch{$('copysite').textContent=location.host}
 });
-look();
+safe('strip',look);
 Promise.all([document.fonts.load('500 40px Caveat'),corner.decode(),bouquet.decode()]).then(draw,()=>{});
 getBackdrop();if(S.mode==2)useCat();
 }
