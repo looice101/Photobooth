@@ -249,7 +249,8 @@ aside{position:sticky;top:16px}
 <script src="poses.js"></script>
 <script src="backdrop.js"></script>
 <script>
-{
+// Wrapped in a function, not bare { }: older iPhones lose variables that are only inside { }
+(function () {
 const $=i=>document.getElementById(i);
 // 2 x 7 inches at 300 dpi
 const W=600,H=2100,M=36,PW=528,PH=432,GAP=24,slotY=i=>M+i*(PH+GAP);
@@ -608,7 +609,7 @@ on('copysite','click',async()=>{
 safe('strip',look);
 Promise.all([document.fonts.load('500 40px Caveat'),corner.decode(),bouquet.decode()]).then(draw,()=>{});
 getBackdrop();if(S.mode==2)useCat();
-}
+})();
 </script>
 </body>
 </html>

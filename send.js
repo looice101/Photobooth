@@ -1,5 +1,6 @@
 // Sending a letter: save it in Supabase, get an id back, make a link out of it
-{
+// Wrapped in a function, not bare { }: older iPhones lose variables that are only inside { }
+(function () {
 const $ = id => document.getElementById(id);
 const box = $('letter'), stage = $('stage');
 const url = SETTINGS.url.trim().replace(/\/+$/, '').replace(/\/rest\/v1$/, ''), key = SETTINGS.key.trim();
@@ -103,4 +104,4 @@ $('own').addEventListener('click', () => {
 });
 addEventListener('hashchange', receive);
 receive();
-}
+})();

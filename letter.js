@@ -1,5 +1,6 @@
 // The letter: write it, seal it, open it
-{
+// Wrapped in a function, not bare { }: older iPhones lose variables that are only inside { }
+(function () {
 const $ = id => document.getElementById(id);
 const box = $('letter'), stage = $('stage');
 
@@ -48,4 +49,4 @@ $('replay').addEventListener('click', () => { stage.classList.remove('open'); bo
 $('edit').addEventListener('click', () => show('write'));
 $('slow').addEventListener('change', e => box.style.setProperty('--s', e.target.checked ? 3 : 1));
 box.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => box.close()));
-}
+})();

@@ -2,7 +2,8 @@
 // 1. cut()   asks a small AI model "is this pixel a person?" and keeps the answers as a mask
 // 2. paste() uses that mask like a cookie cutter, then slides a scene in behind
 // Everything runs in this browser. No photo is uploaded.
-{
+// Wrapped in a function, not bare { }: older iPhones lose variables that are only inside { }
+(function () {
 let engine = null, loading = null, clock = 0;
 
 // Add one of our own files to the page and wait for it
@@ -72,4 +73,4 @@ function cover(g, img, x, y, w, h) {
 }
 
 window.Backdrop = { load, addScript, cut, paste, cover, get ready() { return !!engine; } };
-}
+})();
