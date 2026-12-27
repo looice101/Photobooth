@@ -10,7 +10,7 @@ box.querySelectorAll('[data-flower]').forEach(img => {
 
 // Remember the letter in this browser only
 try { $('words-in').value = localStorage.getItem('letter') || ''; } catch {}
-$('words-in').value ||= `Hey you,
+if (!$('words-in').value) $('words-in').value = `Hey you,
 
 I made us something small.
 Look at your face in the third one.

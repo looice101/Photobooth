@@ -11,10 +11,14 @@ const addScript = src => new Promise((ok, no) => {
   s.src = src; s.onload = ok; s.onerror = () => no(new Error('missing file: ' + src));
   document.head.append(s);
 });
-const bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+function bytes(text) {                               // a plain loop is much faster than Uint8Array.from here
+  const raw = atob(text), out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
 
 async function load() {
-  loading ??= (async () => {
+  if (!loading) loading = (async () => {
     // Plain scripts, not import() or fetch(): browsers block those when a page is opened by double-clicking
     await Promise.all(['vision.js', 'vision_wasm_internal.js', 'person-model.js', 'engine.js'].map(f => addScript('vision/' + f)));
     const unzipped = new Blob([bytes(VISION_ENGINE)]).stream().pipeThrough(new DecompressionStream('gzip'));
@@ -67,5 +71,5 @@ function cover(g, img, x, y, w, h) {
   g.drawImage(img, (iw - w / k) / 2, (ih - h / k) / 2, w / k, h / k, x, y, w, h);
 }
 
-window.Backdrop = { load, cut, paste, cover, get ready() { return !!engine; } };
+window.Backdrop = { load, addScript, cut, paste, cover, get ready() { return !!engine; } };
 }

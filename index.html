@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Photo strip booth</title>
 <meta name="claude:search" content="An online photo booth that takes four photos on a countdown and lays them out as a classic 2 by 7 inch photo strip, solo, as a side by side duo, or next to an uploaded meme or old strip to copy. People pick a drawn backdrop that replaces the room behind them, like a green screen, plus a film look and strip design, add one line of text and flowers, retake single shots, put the strip in a letter with an envelope that opens, and download the strip or a two-strip 5 by 7 print sheet. Pastel pink with rose curtains. Also called a photobooth, selfie strip or photo strip maker.">
+<script>
+// If something breaks while loading, say so on the curtain instead of leaving a dead Start button
+addEventListener('error',e=>{const h=document.getElementById('hint');
+  if(h&&(e.message||(e.target&&e.target.tagName=='SCRIPT'))){h.hidden=false;h.textContent='Something didn’t load. Refresh, or open this page in Safari or Chrome.'}},true);
+</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grand+Hotel&family=Caveat:wght@500&family=Nunito:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="letter.css">
 <style>
@@ -13,7 +18,7 @@
 [hidden]{display:none!important}
 body{margin:0;background:var(--wall);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
-button{cursor:pointer}
+button{cursor:pointer}button,label{touch-action:manipulation}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 main{max-width:1080px;margin:auto;padding:24px 20px 48px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,230px);gap:24px 36px;align-items:start}
 .btn{min-height:48px;padding:10px 20px;border-radius:99px;border:2px solid var(--line);background:var(--card);font-weight:700}
@@ -41,6 +46,7 @@ h1{font:400 clamp(42px,7vw,62px)/1.05 "Grand Hotel",cursive;margin:0 0 16px;text
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 #flash.on{animation:fl .5s}
 @keyframes fl{0%{opacity:1}100%{opacity:0}}
+#inapp{background:#fff;border-radius:16px;padding:14px 18px;margin:0 0 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}#inapp p{margin:0;flex:1 1 230px;font-size:15px}
 #modeset{margin:0 0 16px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #modes span{min-height:48px;padding:8px 22px;font-weight:700;border-radius:99px}#modes :checked+span{background:var(--cherry);color:#fff;border-color:var(--cherry)}
 .views{display:flex;gap:12px}.views .view{flex:1}.views.right .ref{order:2}
@@ -53,6 +59,7 @@ h1{font:400 clamp(42px,7vw,62px)/1.05 "Grand Hotel",cursive;margin:0 0 16px;text
 </style>
 <section>
 <h1>Photo strip booth</h1>
+<div id="inapp" hidden><p><b>Opened inside an app?</b> The camera works best in Safari or Chrome. Tap <b>···</b> at the top and choose <b>Open in browser</b>, or copy the link.</p><button class="btn" id="copysite">Copy link</button></div>
 <fieldset id="modeset"><legend class="sr">Who is in the booth?</legend><div class="row" id="modes"></div></fieldset>
 <div class="booth">
   <div class="views" id="views">
@@ -144,8 +151,8 @@ aside{position:sticky;top:16px}
 </aside>
 <style>
 /* Small screens: camera, then the strip, then the options */
-@media(max-width:620px){main>section{display:contents}main>*{order:0}h1,#modeset{margin:0}.opts{order:2;margin:0}main>aside{order:1}main{gap:18px}}
-@media(max-width:900px){.two main>section{display:contents}.two h1,.two #modeset{margin:0}.two .opts{order:2;margin:0}.two aside{order:1}.two main{gap:18px}}
+@media(max-width:620px){main>section{display:contents}main>*{order:0}h1,#modeset,#inapp{margin:0}.opts{order:2;margin:0}main>aside{order:1}main{gap:18px}}
+@media(max-width:900px){.two main>section{display:contents}.two h1,.two #modeset,.two #inapp{margin:0}.two .opts{order:2;margin:0}.two aside{order:1}.two main{gap:18px}}
 </style>
 </main>
 <dialog id="letter" aria-label="Your letter">
@@ -224,7 +231,6 @@ aside{position:sticky;top:16px}
 <script src="settings.js"></script>
 <script src="send.js"></script>
 <script src="poses.js"></script>
-<script src="scenes.js"></script>
 <script src="backdrop.js"></script>
 <script>
 {
@@ -256,10 +262,24 @@ const cols=()=>S.mode==0?[0]:S.mode==1?[0,4]:S.side?[0,'ref']:['ref',0];      //
 const next=()=>{const m=mine().filter(i=>!shots[i]);return m.length?m.filter(i=>(i>3)==(m[0]>3)):[]};  // one person at a time
 const keep=()=>{try{localStorage.setItem('booth',JSON.stringify(S))}catch{}};
 // Backdrops: 0 is the real room, then the drawings in scenes.js, then the person's own picture
-const SCENES=[{name:'My real room'},...window.SCENES.map(x=>{const img=new Image();
-  img.src=URL.createObjectURL(new Blob([x.svg],{type:'image/svg+xml'}));return{name:x.name,img}}),{name:'My own picture',own:true}];
+// Only tiny previews load with the page. The full drawing (scenes.js) loads when someone picks one.
+const SCENES=[{name:'My real room'},
+ {name:"Flower wall",thumb:'data:image/jpeg;base64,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'},
+ {name:"Swirly night",thumb:'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys/RD84QzQ5Ojf/2wBDAQoKCg0MDRoPDxo3JR8lNzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzf/wAARCABOAGADASIAAhEBAxEB/8QAGgAAAwEBAQEAAAAAAAAAAAAAAwQFAgEABv/EADcQAAIBAgQEAwYDCAMAAAAAAAECAwQRAAUSIRMxQVEGImEycYGRobEUwfAVIzNCUoLR4RYk8f/EABkBAQEBAQEBAAAAAAAAAAAAAAIBAAMEBf/EACIRAQADAAICAgIDAAAAAAAAAAEAAhEhMRJBIlEyQmFxgf/aAAwDAQACEQMRAD8A1ErSMERVv1JGNPIsZ0xotxtrIvf8sUNaU2QIgjQTVLkmXe+gG1vmMLZXl5r5mHEEcMa6pZCNlXH0/I5WeDPRE2dmvck3541TQvUzpBEBxHNlBYC57b4tvP4ci0xx0VTMtvNIzEEn3XGAV+XxR065hlbmSlvZr3DxN643n/GS+MVrJeFHHQS00atTyNqlQEM4Pc/b4YWqDEZnNOrLFfyhzcgeuBhVJ9th8L41ZP62P9uEGQrsxjoFzztjp0kbAg+/HLEb2+mLJGaOjlq51hpSkkp5L3+ePNV1kLGMVUoC7WVyB8sP5BTK5nrql3jpaVbyMntMTtpB9cFfxIC5VMqoOCTuskZZj72vufW2ObZbYGzoBmrknxVqSnTXRq4ItxVUa19fX44FVxSU0ultDIw1IwUWYdCMOZzSU6wUuYUSGOCrDfuib8NlNiL9R2xhRx8jfVu1NKNJ7K3T5g/PFE7JE9M3mCa8py2RV8gVlPvDHBsl0SUlZQ6wk1QFMVz7RUk6b+uBZXPHNTPl9Uyokh1RObeVvX0O2EqyhqKSQrNGRvsRyOCHdWXf2lHO4AkMBanWldFCBNXt9WNrnqfrgvhL99UVVI/8KaA6vt+ZxFWKedwqpJI55AAk4vRqMgyufjMv46rTSqc+GvfGsZXx9zVdtsm5zlq5ZOkSVUVRqQMTGeV8IxRPM6xxKWdjYAcye2MH3g4dy6nnLCpV1gSNriZzYA+nc4fNa8sPC8ReaKWmlaKZCki81I3GBkk4pVslNV1DzT1kssrHdyht8B2wpLTFU1o3Ej6svT34o8czJ9Szlw4/hDMYY7mSOZZXUf07f4J+GEcuo4mo5qurXVSowRuG9pFPdQdj0HxwHLMxfLKkT06ruNLq24deoOKTU+Q5iwkp645e7bvDKmpQfQ3G362xydqv0xmWyIZpXx1KQU1LG0dJTAiIObsb7kse5OG5YzR+GUjdbT1swkAtuI1GxPx++CCHIstPEepfMplN1iRNMf8Acd7j9WxIr6qozCpepqXLMdthso6AdhinOB1I8d9xe9twL4pUueV1OoS6SRjksgvbAkqoVy2SmalQys4YS3IIAB9fXCY54eFuyHc6Z9NUeJIf2Sgpk4deW85VPKB6Xv8A+4hQxVOZTStqLyhS7Fybm2HpcljFRHHBXwyI8ZcyclBF9u19u+EKaqqMvnZqaYo9ipKk9QR+eBQqD4dxWVflNUFItVVxQa93YA2HIdcMVWuvzFKejTWgbRDCOVh+rk4zk8xhzWmqqjUUaQhnbrcWJv8AHG4ZJckzrUyhjA58pa2oEWv8jhK7/kh1HqrLskado1zPgy6gukRlo1PK1/zviTVQVGVVjQzoQ47bhx3Hpj1d+CDr+z3qNO5YzWB9wt98UvEXly7KFlI44pzqHXTtpv8AX64NdMPuVx1iOYR0Omnek1DiJqdX5A3PLCJCct8dMpMSoUHlJIN+9v8AGMDf0x0qYQLsNJCiBOHKr3UMbX8pPTBZaqZ6KOkPDMaMWB5tf39vTC2k2v0xzcdcbN7m2OZZlVRmTsIAFRfbkc2VcUf+PUr2SmzinkmOwQ7An4E/bFLMQlLQvlMVK8qpTCV2ja2+oXY/I/THy70zRxRySMgWUEp1uAbffHKtm/I5GhX1s2aWWlq5IKkiF0B1B9w217bc74zJAnA4ya9N+o23/wBg/TFTObz5Plk87D8QQ66mG7qDtc/L5nCtICcnqwfZBv8AG64RZzZE5yItUTNAsDSMYkJZUJ2BOKVPmdJUxR0+bwNKEGmOoiIEijsb7Ee/EoIx5KcFSnnaN2RGKRi7EcgLgfmMJqSCz6CanybLKeOtipqisWQngmVl0Ejvb7EdDiJVVctfWNU1Z1Mdz2AHQemFmd3ADMzACwBPIYoVclLUQtLRU/4fhxqjre+o39r6fXBrXx75lXepODHpb5Y+j0Unh6CJqynSqzKVdYjceWEdL9z+tusPL3Ra+maYjhiVS9+Vri+KXi1GHiCrMhtcqV25jSOWNbmxX1NXg2HHjDMDs0FIyf0cM2++NS01FntLLPlkAp66EapKUcnXuuJdHRLV0lU0MrCWnj4pUjZlHP3EYP4aMv7VikilCmLzNqa115EDud+WC1rUWvCRCvDGM611tDTZnTsxBjEU4X+Ujv6XJ+mFMvzhqWAU9RSU1XEhJjWdL8MnnY9j2wDLcyny6UtFZkbZ429lhiiJclrCWNJPC/NhGRb4bj7YyFTLHEwq6dyXWVVRmNVrksznyqi7BR2A7Ycrv+llqUAIM0hEkwH8vYfrsMdbMqSkuMtpNL8uLKbt8Bic9QzsWa5Zjckm98MNz6heP7mqiiqqeOKSeCRUkF0JHMd/rgtDXS0zNG0s0UEthKItja4Jt67YzVZhVVUMUM0paOL2F6DCpJPM4uKZaTceIx+Dmemkqo0Jp0axfbryB9ceonUO0bmySrpJPTfY4EJpFjMauwRjcqDscY2xcfck9JG8cjI+xU2Iti1DmlFV0sdPncEsrRLpiqYSBIF7G+xwrRRpmLiCQlZreSQC97dG/wA4DU5fNAWvIhANtr4LluHuU05jtVmVFBRSUmTwzoswAmmmYa3A/l22A++BeG6NqzN4BZhHGwkdugA33wbLPDs9dHxuPHHEDudy3y/3hjNqpMqhfK8vVlJ/jTMfM/pgqHxr2xA/k9T/2Q=='},
+ {name:"Candy sky",thumb:'data:image/jpeg;base64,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'},
+ {name:"Under the sea",thumb:'data:image/jpeg;base64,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'},
+ {name:"Stars",thumb:'data:image/jpeg;base64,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'},
+ {name:'My own picture',own:true}];
 const OWN=SCENES.length-1;if(!(S.scene>=0&&S.scene<OWN))S.scene=0;
-const sceneImg=()=>{const m=SCENES[S.scene].img;return m?.complete&&m.naturalWidth?m:null};
+const sceneImg=()=>SCENES[S.scene].img||null;
+// Draw a backdrop once into a canvas. Redrawing the full SVG on every camera frame is too slow on phones.
+function flat(im,id){const c=newCanvas(1056,864);Backdrop.cover(c.getContext('2d'),im,0,0,1056,864);c.src=id;return c}
+async function loadScene(i){
+  if(!i||i==OWN||SCENES[i].img)return;
+  if(!window.SCENES)await Backdrop.addScript('scenes.js');
+  const im=new Image();im.src=URL.createObjectURL(new Blob([window.SCENES[i-1].svg],{type:'image/svg+xml'}));
+  await im.decode();SCENES[i].img=flat(im,'scene'+i);
+}
 const cuts=new WeakMap(),done=new WeakMap();     // finished work, so typing a caption doesn't redo it
 let stream=null,busy=false,stopped=false,target=null,noCam=false;
 
@@ -395,7 +415,11 @@ function snap(src,w,h,flip,size=2){
 function camOff(){stream?.getTracks().forEach(t=>t.stop());stream=null;$('vid').srcObject=null;$('view').classList.remove('open')}
 async function camOn(){
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('none');
-  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1920},height:{ideal:1080}}});
+  let late=false;
+  const ask=navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1920},height:{ideal:1080}}});
+  ask.then(s=>{if(late)s.getTracks().forEach(t=>t.stop())},()=>{});
+  const slow=setTimeout(()=>hint('Camera not answering? Open this page in Safari or Chrome.'),9000);
+  try{stream=await Promise.race([ask,wait(30000).then(()=>{late=true;throw new Error('no answer')})])}finally{clearTimeout(slow)}
   $('vid').srcObject=stream;await $('vid').play();
   $('view').classList.add('open');requestAnimationFrame(live);
 }
@@ -403,7 +427,8 @@ async function session(slots){
   if(busy)return;busy=true;stopped=false;$('saveimg').replaceChildren();
   hint('Asking for your camera. Allow it, and if the page reloads, press Start again.');
   $('start').disabled=$('pick').disabled=true;draw();
-  if(S.scene&&!Backdrop.ready){hint('Getting your backdrop ready...');await getBackdrop()}
+  // photos are kept without the backdrop, so a slow one can be added after they're taken
+  if(S.scene&&!Backdrop.ready){hint('Getting your backdrop ready...');await Promise.race([getBackdrop(),wait(6000)])}
   hint('Asking for your camera. Allow it, and if the page reloads, press Start again.');
   try{
     await camOn();hint('');$('cancel').hidden=false;await wait(800);
@@ -421,7 +446,7 @@ async function session(slots){
     say(!left.length?'Tap any photo to retake it.':swap?'Press Start person 2 when you’re ready.':'Press Start to finish.');
   }catch(e){
     noCam=true;
-    hint(e.name=='NotFoundError'?'No camera found. Use your own photos.':'The camera isn’t available here. Use your own photos.');
+    hint(e.name=='NotFoundError'?'No camera found. Use your own photos.':'Your camera is blocked here. Open this page in Safari or Chrome, or use your own photos.');
     say('Tap a spot on the strip to add a photo.');
   }
   camOff();busy=false;$('cancel').hidden=true;$('start').disabled=$('pick').disabled=false;draw();
@@ -497,20 +522,19 @@ function sheet(){
 }
 
 async function getBackdrop(){
-  if(!S.scene||Backdrop.ready)return;
+  const i=S.scene;if(!i||(Backdrop.ready&&(SCENES[i].img||i==OWN)))return;
+  const get=()=>Promise.all([loadScene(i),Backdrop.load()]);
   $('sceneMsg').textContent='Loading your backdrop. This is only slow the first time.';
   if(!busy)hint('Loading your backdrop...');
   try{
-    try{await Backdrop.load()}
-    catch{await wait(800);await Backdrop.load()}     // one hiccup shouldn't make anyone click twice
+    try{await get()}catch{await wait(800);await get()}     // one hiccup shouldn't make anyone click twice
     $('sceneMsg').textContent='';if(!busy)hint('Backdrop ready!');
-  }
-  catch(e){
+  }catch(e){
     console.error('Backdrop failed:',e);      // the real reason, for F12 > Console
     S.scene=0;$('scene0').checked=true;if(!busy)hint('Backdrop didn’t load. Your real room will show.');
     $('sceneMsg').textContent=(String(e?.message).startsWith('missing file')
-      ?'The backdrop files didn’t load. Check that the vision folder is next to index.html.'
-      :'The backdrop couldn’t start in this browser. Update it, or try Chrome or Edge.')+' Your real room will show for now.';
+      ?'The backdrop didn’t download. Check your internet and pick it again.'
+      :'Backdrops need a newer browser. Update your phone, or try Safari or Chrome.')+' Your real room will show for now.';
   }
   keep();draw();
 }
@@ -519,13 +543,13 @@ const radios=(id,items,key,val)=>{$(id).innerHTML=items.map((t,i)=>`<label><inpu
   $(id).addEventListener('change',e=>{S[key]=val(+e.target.id.slice(key.length));look()})};
 radios('designs',DESIGNS.map(d=>`<canvas width="100" height="100"></canvas>${d.n}`),'design',i=>i);
 document.querySelectorAll('#designs canvas').forEach((c,i)=>paper(c.getContext('2d'),DESIGNS[i],100,100));
-radios('scenes',SCENES.map(x=>(x.img?`<img src="${x.img.src}" alt="">`:'')+x.name),'scene',i=>i);
+radios('scenes',SCENES.map(x=>(x.thumb?`<img src="${x.thumb}" alt="">`:'')+x.name),'scene',i=>i);
 $('scenes').addEventListener('change',getBackdrop);
 $('scene'+OWN).addEventListener('click',()=>$('sceneFile').click());
 $('sceneFile').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   const im=new Image();im.src=URL.createObjectURL(f);
-  try{await im.decode();SCENES[OWN].img=im;look()}catch{$('sceneMsg').textContent='That picture couldn’t be read. Try a JPEG or PNG.'}
+  try{await im.decode();SCENES[OWN].img=flat(im,im.src);look()}catch{$('sceneMsg').textContent='That picture couldn’t be read. Try a JPEG or PNG.'}
 });
 radios('flowers',BLOOMS,'flower',i=>i);
 radios('films',FILMS.map(f=>f[0].replace('&','&amp;')),'film',i=>i);
@@ -541,7 +565,7 @@ $('start').addEventListener('click',()=>{
 });
 radios('modes',MODES,'mode',i=>i);radios('sides',['Left','Right'],'side',i=>i);radios('cuts',['One picture','Strip of 4','2 strips: left one','2 strips: right one'],'cut',i=>i);
 function mode(){
-  $('picset').hidden=S.mode!=2;
+  $('picset').hidden=S.mode!=2;if(S.mode==2&&!refs[0])useCat();
   hint(['Four photos, one strip. Ready?','Person 1 goes first, then swap.','Copy each pose. Ready?'][S.mode]);
   say(mine().some(i=>shots[i])?'Tap any photo to retake it.':'Sample poses. Yours will replace them.');
 }
@@ -558,14 +582,14 @@ $('clear').addEventListener('click',()=>{reset();mode()});
 $('toletter').addEventListener('click',()=>openLetter($('cv')));
 $('dl').addEventListener('click',()=>save($('cv'),S.mode?'photo-strips-side-by-side.png':'photo-strip-2x7.png'));
 $('dl2').addEventListener('click',()=>save(sheet(),'photo-strips-5x7-sheet.png'));
+if(/FBAN|FBAV|FB_IAB|Messenger|Instagram|TikTok|musical_ly|Snapchat|Line\//i.test(navigator.userAgent))$('inapp').hidden=false;
+$('copysite').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(location.href);$('copysite').textContent='Copied! Paste it in Safari'}
+  catch{$('copysite').textContent=location.host}
+});
 look();
 Promise.all([document.fonts.load('500 40px Caveat'),corner.decode(),bouquet.decode()]).then(draw,()=>{});
-Promise.all(SCENES.map(x=>x.img?.decode())).then(draw,draw);
-getBackdrop();useCat();
-// Get the cutout tool ready quietly, so the first tap on a backdrop feels instant.
-// Skipped for people opening a letter, and for phones set to save data.
-if(!location.hash.startsWith('#letter-')&&!navigator.connection?.saveData)
-  setTimeout(()=>Backdrop.load().catch(()=>{}),1500);
+getBackdrop();if(S.mode==2)useCat();
 }
 </script>
 </body>
