@@ -18,12 +18,21 @@ function bytes(text) {                               // a plain loop is much fas
   return out;
 }
 
+// Newer phones have a math shortcut called SIMD. This tiny program only counts as valid if the phone has it.
+// iPhones before iOS 16.4 don't, so they get the slower engine that works without it.
+function fast() {
+  try {
+    return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]));
+  } catch (e) { return false; }
+}
+
 async function load() {
   if (!loading) loading = (async () => {
     // Plain scripts, not import() or fetch(): browsers block those when a page is opened by double-clicking
-    await Promise.all(['vision.js', 'vision_wasm_internal.js', 'person-model.js', 'engine.js'].map(f => addScript('vision/' + f)));
-    const unzipped = new Blob([bytes(VISION_ENGINE)]).stream().pipeThrough(new DecompressionStream('gzip'));
-    const wasm = new Blob([await new Response(unzipped).arrayBuffer()], { type: 'application/wasm' });
+    const [glue, zipped] = fast() ? ['vision_wasm_internal.js', 'engine.js'] : ['vision_wasm_nosimd_internal.js', 'engine-nosimd.js'];
+    await Promise.all(['unzip.js', 'vision.js', 'person-model.js', glue, zipped].map(f => addScript('vision/' + f)));
+    const wasm = new Blob([fflate.gunzipSync(bytes(VISION_ENGINE))], { type: 'application/wasm' });
+    window.VISION_ENGINE = null;                       // free the memory
     engine = await Vision.ImageSegmenter.createFromOptions(
       { wasmBinaryPath: URL.createObjectURL(wasm) },
       { baseOptions: { modelAssetBuffer: bytes(PERSON_MODEL), delegate: 'CPU' },

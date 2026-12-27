@@ -335,12 +335,14 @@ function finish(s){
 }
 // live preview: the same steps on every camera frame
 function live(){
+  const began=performance.now();
   const on=!!(stream&&sceneImg()&&Backdrop.ready),v=$('vid'),l=$('live');
   if(on&&v.videoWidth){
     const s=snap(v,v.videoWidth,v.videoHeight,S.mirror,1);
     l.getContext('2d').drawImage(Backdrop.paste(s,Backdrop.cut(s),sceneImg()),0,0);l.hidden=false;
   }else l.hidden=true;
-  if(stream)requestAnimationFrame(live);
+  // on a slow phone, rest as long as each frame took, so the countdown stays smooth
+  const took=performance.now()-began;if(stream)took>40?setTimeout(live,took):requestAnimationFrame(live);
 }
 // cartoon stand-ins until there are real photos
 function pose(g,i,y){
